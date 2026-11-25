@@ -1,0 +1,14 @@
+# Keil 本地用户/编译产物
+*.uvguix.*
+*.uvoptx.bak
+Listings/
+Objects/
+*.bak
+*.lst
+*.obj
+*.axf
+*.hex
+*.map
+
+# WorkBuddy 本地记忆（非交付物）
+.workbuddy/

@@ -209,10 +209,10 @@ uint8_t x_pre=48;//上次选项的x坐标
 uint8_t Speed=4;//速度
 uint8_t move_flag;//开始移动的标志位，1表示开始移动，0表示停止移动
 
-static const uint8_t MenuIconMap[9]={0,0,1,8,2,4,9,10,5};
+static const uint8_t MenuIconMap[8]={0,1,8,2,4,9,10,5};
 static const uint8_t *Menu_Icon(int16_t idx)
 {
-	if(idx<1 || idx>8) return Menu_Graph[7];
+	if(idx<0 || idx>7) return Menu_Graph[7];
 	return Menu_Graph[MenuIconMap[idx]];
 }
 

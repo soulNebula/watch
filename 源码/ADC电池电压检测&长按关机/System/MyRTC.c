@@ -1,6 +1,16 @@
 #include "stm32f10x.h"                  // Device header
 #include <time.h>
 
+static uint8_t RTC_WaitSynchro_Timeout(uint32_t limit)
+{
+	uint32_t i;
+	for (i = 0; i < limit; i++)
+	{
+		if (RTC_GetFlagStatus(RTC_FLAG_RSF) == SET) return 1;
+	}
+	return 0;
+}
+
 int MyRTC_Time[] = {2025, 5, 27, 10, 23, 55};	//定义全局的时间数组，数组内容分别为年、月、日、时、分、秒
 
 void MyRTC_SetTime(void);				//函数声明
@@ -19,21 +29,21 @@ void MyRTC_Init(void)
 	/*备份寄存器访问使能*/
 	PWR_BackupAccessCmd(ENABLE);							//使用PWR开启对备份寄存器的访问
 	
-	if (BKP_ReadBackupRegister(BKP_DR1) != 0xA5A5)			//通过写入备份寄存器的标志位，判断RTC是否是第一次配置
+	if (BKP_ReadBackupRegister(BKP_DR1) != 0xA5A5 && BKP_ReadBackupRegister(BKP_DR1) != 0x5A5A)			//通过写入备份寄存器的标志位，判断RTC是否是第一次配置
 															//if成立则执行第一次的RTC配置
 	{
 		uint32_t lse_timeout = 0;
 		RCC_LSEConfig(RCC_LSE_ON);
-		while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && lse_timeout++ < 2000000);
+		while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && lse_timeout++ < 300000);
 
-		if (lse_timeout >= 2000000)
+		if (lse_timeout >= 300000)
 		{
 			/* LSE no startup: fallback to LSI (RTC stops when backup power is off) */
 			RCC_LSICmd(ENABLE);
 			while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET);
 			RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
 			RCC_RTCCLKCmd(ENABLE);
-			RTC_WaitForSynchro();
+			RTC_WaitSynchro_Timeout(2000000);
 			RTC_WaitForLastTask();
 			RTC_SetPrescaler(40000 - 1);
 			RTC_WaitForLastTask();
@@ -57,22 +67,45 @@ void MyRTC_Init(void)
 	}
 	else
 	{
+		uint32_t timeout = 0;
+
 		if (BKP_ReadBackupRegister(BKP_DR1) == 0x5A5A)
 		{
 			RCC_LSICmd(ENABLE);
-			while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET);
+			while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET && timeout++ < 2000000);
 			RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
 			RCC_RTCCLKCmd(ENABLE);
-			RTC_WaitForSynchro();
-			RTC_WaitForLastTask();
-			RTC_SetPrescaler(40000 - 1);
-			RTC_WaitForLastTask();
 		}
 		else
 		{
-			RTC_WaitForSynchro();
+			RCC_LSEConfig(RCC_LSE_ON);
+			while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && timeout++ < 2000000);
+			if (timeout >= 2000000)
+			{
+				RCC_LSICmd(ENABLE);
+				timeout = 0;
+				while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET && timeout++ < 2000000);
+				RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
+				BKP_WriteBackupRegister(BKP_DR1, 0x5A5A);
+			}
+			else
+			{
+				RCC_RTCCLKConfig(RCC_RTCCLKSource_LSE);
+			}
+			RCC_RTCCLKCmd(ENABLE);
+		}
+
+		if (!RTC_WaitSynchro_Timeout(2000000))
+		{
+			RTC_EnterConfigMode();
+			if (BKP_ReadBackupRegister(BKP_DR1) == 0x5A5A)
+				RTC_SetPrescaler(40000 - 1);
+			else
+				RTC_SetPrescaler(32768 - 1);
+			RTC_ExitConfigMode();
 			RTC_WaitForLastTask();
 		}
+		RTC_WaitForLastTask();
 	}
 }
 

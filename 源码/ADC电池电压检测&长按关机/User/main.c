@@ -40,6 +40,9 @@ int main(void)
 	}
 
 	/*OLED≥ı ºªØ*/
+	/* wait for 3V3 stable before OLED init: SSD1306 charge pump ignores
+	   commands sent while VCC is still ramping after power-on */
+	Delay_ms(300);
 	OLED_Init();
 	OLED_Clear();
 	Peripheral_Init();

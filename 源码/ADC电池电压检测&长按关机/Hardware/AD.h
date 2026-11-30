@@ -3,5 +3,7 @@
 
 void AD_Init(void);
 uint16_t AD_GetValue(void);
+uint16_t AD_GetVrefint(void);
+
 
 #endif

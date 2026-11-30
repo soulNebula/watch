@@ -55,3 +55,17 @@ uint16_t AD_GetValue(void)
 	while (ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC) == RESET);	//等待EOC标志位，即等待AD转换结束
 	return ADC_GetConversionValue(ADC1);					//读数据寄存器，得到AD转换的结果
 }
+
+/* Read VREFINT (internal 1.20V reference, ADC channel 17) to work out real VDDA.
+   VDDA = 1.20 * 4095 / raw_vrefint. Called only when measuring the battery. */
+uint16_t AD_GetVrefint(void)
+{
+	uint16_t v;
+	ADC_TempSensorVrefintCmd(ENABLE);
+	ADC_RegularChannelConfig(ADC1, ADC_Channel_17, 1, ADC_SampleTime_239Cycles5);
+	ADC_SoftwareStartConvCmd(ADC1, ENABLE);
+	while (ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC) == RESET);
+	v = ADC_GetConversionValue(ADC1);
+	ADC_RegularChannelConfig(ADC1, ADC_Channel_0, 1, ADC_SampleTime_55Cycles5);
+	return v;
+}

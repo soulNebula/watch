@@ -1,4 +1,4 @@
-# Keil 本地用户/编译产物
+# ===== Keil 本地用户配置与编译产物 =====
 *.uvguix.*
 *.uvoptx.bak
 Listings/
@@ -10,5 +10,13 @@ Objects/
 *.hex
 *.map
 
-# WorkBuddy 本地记忆（非交付物）
+# ===== GCC / VSCode 编译产物 =====
+build/
+
+# ===== 本地临时文件 =====
 .workbuddy/
+build-gcc/
+.review/
+
+# ===== 第三方工具安装包（Snipaste 截图工具，不属于项目内容） =====
+工具/

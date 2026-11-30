@@ -1,0 +1,29 @@
+{
+  "configurations": [
+    {
+      "name": "STM32F103C8 (arm-none-eabi-gcc)",
+      "compilerPath": "C:/msys64/ucrt64/bin/arm-none-eabi-gcc.exe",
+      "cStandard": "gnu11",
+      "cppStandard": "gnu++14",
+      "intelliSenseMode": "gcc-arm",
+      "defines": [
+        "STM32F10X_MD",
+        "USE_STDPERIPH_DRIVER"
+      ],
+      "includePath": [
+        "${workspaceFolder}/源码/ADC电池电压检测&长按关机/Start",
+        "${workspaceFolder}/源码/ADC电池电压检测&长按关机/Library",
+        "${workspaceFolder}/源码/ADC电池电压检测&长按关机/User",
+        "${workspaceFolder}/源码/ADC电池电压检测&长按关机/System",
+        "${workspaceFolder}/源码/ADC电池电压检测&长按关机/Hardware"
+      ],
+      "browse": {
+        "path": [
+          "${workspaceFolder}/源码/ADC电池电压检测&长按关机"
+        ],
+        "limitSymbolsToIncludedHeaders": true
+      }
+    }
+  ],
+  "version": 4
+}

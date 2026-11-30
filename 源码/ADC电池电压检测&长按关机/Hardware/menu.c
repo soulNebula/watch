@@ -5,7 +5,6 @@
 #include "LED.h"
 #include "SetTime.h"
 #include "menu.h"
-#include "MPU6050.h"
 #include "Delay.h"
 #include <math.h>
 #include "dino.h"
@@ -42,11 +41,16 @@ void Peripheral_Init(void)
 uint16_t ADValue;
 float VBAT;
 int Battery_Capacity;
+float VDDA;            /* measured 3V3 rail (ADC reference) */
+uint16_t Vref_Raw;      /* raw VREFINT sample */
+#define VBAT_DIV  1.196f /* calibrated 2025-11-29: battery 3.37V (DMM) vs 2.817V at ADC pin */
 
 void Show_Battery(void)
 {
 	static uint16_t sample_cnt = 0;
 	int sum = 0;
+	uint16_t vref;
+	float vdda;
 	if ((sample_cnt++ % 100) == 0)
 	{
 		GPIO_ResetBits(GPIOB, GPIO_Pin_12);
@@ -58,7 +62,12 @@ void Show_Battery(void)
 		}
 		GPIO_SetBits(GPIOB, GPIO_Pin_12);
 		ADValue=sum/3000;
-		VBAT=(float)ADValue/4095*3.3f*5.0f;
+		/* work out the real ADC reference (VDDA) from the internal 1.20V reference */
+		vref = AD_GetVrefint();
+		Vref_Raw = vref;
+		vdda = (vref > 0) ? (1.20f * 4095.0f / (float)vref) : 3.3f;
+		VDDA = vdda;
+		VBAT=(float)ADValue/4095.0f*vdda*VBAT_DIV;
 		Battery_Capacity=(int)((VBAT-3.0f)*100.0f/1.2f);
 		if(Battery_Capacity<0)Battery_Capacity=0;
 		if(Battery_Capacity>100)Battery_Capacity=100;
@@ -513,59 +522,10 @@ int LED(void)
 int16_t ax,ay,az,gx,gy,gz;//MPU6050测得的三轴加速度和角速度
 float roll_g,pitch_g,yaw_g;//陀螺仪解算的欧拉角
 float roll_a,pitch_a;//加速度计解算的欧拉角
-float Roll,Pitch,Yaw;//互补滤波后的欧拉角
 float a=0.9;//互补滤波器系数
-float Delta_t=0.005;//采样周期
+/* MPU6050 / Emoji / Gradienter pages removed (MPU6050 not populated on this board).
+   double pi is kept because dino.c uses it. */
 double pi=3.1415927;
-
-void MPU6050_Calculation(void)
-{
-	Delay_ms(5);
-	MPU6050_GetData(&ax,&ay,&az,&gx,&gy,&gz);
-	
-	//通过陀螺仪解算欧拉角
-	roll_g=Roll+(float)gx*Delta_t;
-	pitch_g=Pitch+(float)gy*Delta_t;
-	yaw_g=Yaw+(float)gz*Delta_t;
-	
-	//通过加速度计解算欧拉角
-	pitch_a=atan2((-1)*ax,az)*180/pi;
-	roll_a=atan2(ay,az)*180/pi;
-	
-	//通过互补滤波器进行数据融合
-	Roll=a*roll_g+(1-a)*roll_a;
-	Pitch=a*pitch_g+(1-a)*pitch_a;
-	Yaw=a*yaw_g;
-	
-}
-
-void Show_MPU6050_UI(void)
-{
-	OLED_ShowImage(0,0,16,16,Return);
-	OLED_Printf(0,16,OLED_8X16,"Roll: %.2f",Roll);
-	OLED_Printf(0,32,OLED_8X16,"Pitch:%.2f",Pitch);
-	OLED_Printf(0,48,OLED_8X16,"Yaw:  %.2f",Yaw);
-}
-
-int MPU6050(void)
-{
-	while(1)
-	{
-		KeyNum=Key_GetNum();
-		if(KeyNum==3)
-		{
-			OLED_Clear();
-			OLED_Update();
-			return 0;
-		}
-		
-		OLED_Clear();
-		MPU6050_Calculation();
-		Show_MPU6050_UI();
-		OLED_ReverseArea(0,0,16,16);
-		OLED_Update();
-	}
-}
 
 /*----------------------------------游戏-------------------------------------*/
 
@@ -625,80 +585,7 @@ int Game(void)
 
 /*----------------------------------动态表情包-------------------------------------*/
 
-void Show_Emoji_UI(void)
-{
-	/*闭眼*/
-	for(uint8_t i=0;i<3;i++)
-	{
-		OLED_Clear();
-		OLED_ShowImage(30,10+i,16,16,Eyebrow[0]);//左眉毛
-		OLED_ShowImage(82,10+i,16,16,Eyebrow[1]);//右眉毛
-		OLED_DrawEllipse(40,32,6,6-i,1);//左眼
-		OLED_DrawEllipse(88,32,6,6-i,1);//右眼
-		OLED_ShowImage(54,40,20,20,Mouth);
-		OLED_Update();
-		Delay_ms(100);
-	}
-	
-	/*睁眼*/
-	for(uint8_t i=0;i<3;i++)
-	{
-		OLED_Clear();
-		OLED_ShowImage(30,12-i,16,16,Eyebrow[0]);//左眉毛
-		OLED_ShowImage(82,12-i,16,16,Eyebrow[1]);//右眉毛
-		OLED_DrawEllipse(40,32,6,4+i,1);//左眼
-		OLED_DrawEllipse(88,32,6,4+i,1);//右眼
-		OLED_ShowImage(54,40,20,20,Mouth);
-		OLED_Update();
-		Delay_ms(100);
-	}
-	
-	Delay_ms(500);
-	
-}
-
-int Emoji(void)
-{
-	while(1)
-	{
-		KeyNum=Key_GetNum();
-		if(KeyNum==3)
-		{
-			OLED_Clear();
-			OLED_Update();
-			return 0;
-		}
-		
-		Show_Emoji_UI();
-		
-	}
-}
-
 /*----------------------------------水平仪-------------------------------------*/
-
-void Show_Gradienter_UI(void)
-{
-	MPU6050_Calculation();
-	OLED_DrawCircle(64,32,30,0);
-	OLED_DrawCircle(64-Roll,32+Pitch,4,1);
-}
-
-int Gradienter(void)
-{
-	while(1)
-	{
-		KeyNum=Key_GetNum();
-		if(KeyNum==3)
-		{
-			OLED_Clear();
-			OLED_Update();
-			return 0;
-		}
-		OLED_Clear();
-		Show_Gradienter_UI();
-		OLED_Update();
-	}
-}
 
 /*----------------------------------新增功能-------------------------------------*/
 
@@ -746,12 +633,48 @@ int Alarm(void)
 
 void Alarm_Tick(void)
 {
-	static uint16_t cnt = 0;
-	static uint16_t duration = 0;
-	static uint16_t blink = 0;
+	static uint16_t cnt = 0;          /* 1ms -> 1s divider for time compare */
+	static uint16_t duration = 0;     /* remaining ms of the alarm, 10000 = 10s */
+	static uint8_t  pwm_cnt = 0;      /* 100Hz software PWM phase (10 steps) */
+	static uint8_t  level = 0;        /* brightness 0..10 (0 = off, 10 = full) */
+	static uint8_t  level_dir = 1;    /* 1 = fading in, 0 = fading out */
+	static uint8_t  level_div = 0;    /* brightness update divider */
 	uint32_t t;
 	uint8_t h, m, sec;
 
+	/* ---- 1ms level: breathing light on PB15 (flashlight LED, active low) ----
+	   100Hz software PWM: 10 steps per 10ms frame, brightness ramps 0->10->0
+	   in about 0.8s, so it looks like a breathing indicator instead of a buzzer. */
+	if (duration > 0)
+	{
+		duration--;
+
+		if (pwm_cnt < level) GPIO_ResetBits(GPIOB, GPIO_Pin_15);   /* LED on  */
+		else                 GPIO_SetBits(GPIOB, GPIO_Pin_15);     /* LED off */
+		if (++pwm_cnt >= 10) pwm_cnt = 0;
+
+		if (++level_div >= 40)                   /* update brightness every 40ms */
+		{
+			level_div = 0;
+			if (level_dir)
+			{
+				if (++level >= 10) { level = 10; level_dir = 0; }
+			}
+			else
+			{
+				if (level == 0)    { level_dir = 1; level = 1; }
+				else               { level--; }
+			}
+		}
+
+		if (duration == 0)
+		{
+			level = 0; level_dir = 1; level_div = 0; pwm_cnt = 0;
+			LED_OFF();
+		}
+	}
+
+	/* ---- 1s level: compare RTC time with alarm time ---- */
 	if (++cnt < 1000) return;
 	cnt = 0;
 
@@ -763,23 +686,6 @@ void Alarm_Tick(void)
 	if (Alarm_En && h == Alarm_Hour && m == Alarm_Min && sec < 2 && duration == 0)
 	{
 		duration = 10000;
-	}
-
-	if (duration > 0)
-	{
-		duration--;
-		if (++blink >= 250)
-		{
-			blink = 0;
-			if (GPIO_ReadOutputDataBit(GPIOB, GPIO_Pin_15) == Bit_SET)
-				GPIO_ResetBits(GPIOB, GPIO_Pin_15);
-			else
-				GPIO_SetBits(GPIOB, GPIO_Pin_15);
-		}
-		if (duration == 0)
-		{
-			LED_OFF();
-		}
 	}
 }
 
@@ -882,6 +788,37 @@ static float Calc_Eval(char *expr)
 	return r;
 }
 
+/* Format a float result without newlib's floating point printf support
+   (that pulls in ~2-3 KB of flash). Prints "=" + integer part, plus two
+   decimals when the value is not a whole number - same look as "%g". */
+static void OLED_ShowFloat2(int16_t X, int16_t Y, float v)
+{
+	char buf[20];
+	char tmp[12];
+	int n = 0, t = 0, neg = 0;
+	unsigned long scaled, ip, fp;
+
+	if (v < 0) { neg = 1; v = -v; }
+	if (v > 999999.0f) v = 999999.0f;
+	scaled = (unsigned long)(v * 100.0f + 0.5f);
+	ip = scaled / 100UL;
+	fp = scaled % 100UL;
+
+	buf[n++] = '=';
+	if (neg && scaled) buf[n++] = '-';
+	if (ip == 0) tmp[t++] = '0';
+	while (ip) { tmp[t++] = (char)('0' + (int)(ip % 10UL)); ip /= 10UL; }
+	while (t) buf[n++] = tmp[--t];
+	if (fp)
+	{
+		buf[n++] = '.';
+		buf[n++] = (char)('0' + (int)(fp / 10UL));
+		buf[n++] = (char)('0' + (int)(fp % 10UL));
+	}
+	buf[n] = 0;
+	OLED_ShowString(X, Y, buf, OLED_6X8);
+}
+
 int Calculator(void)
 {
 	static const char key[16] = {'7','8','9','/','4','5','6','*','1','2','3','-','C','0','=','+'};
@@ -914,7 +851,7 @@ int Calculator(void)
 
 		OLED_Clear();
 		OLED_Printf(0, 0, OLED_6X8, "%s", expr);
-		OLED_Printf(0, 8, OLED_6X8, "=%g", result);
+		OLED_ShowFloat2(0, 8, result);
 		for (i = 0; i < 16; i++)
 		{
 			x = (i % 4) * 32;

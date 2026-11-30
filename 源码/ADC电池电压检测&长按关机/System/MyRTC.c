@@ -34,9 +34,9 @@ void MyRTC_Init(void)
 	{
 		uint32_t lse_timeout = 0;
 		RCC_LSEConfig(RCC_LSE_ON);
-		while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && lse_timeout++ < 300000);
+		while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && lse_timeout++ < 2000000);
 
-		if (lse_timeout >= 300000)
+		if (lse_timeout >= 2000000)
 		{
 			/* LSE no startup: fallback to LSI (RTC stops when backup power is off) */
 			RCC_LSICmd(ENABLE);

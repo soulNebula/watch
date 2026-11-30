@@ -78,12 +78,20 @@ watch/
 ├─ build/                           # 编译产物（git 忽略）
 ├─ .vscode/                         # 编译、烧录任务与 IntelliSense 配置
 ├─ img/                             # 原理图截图
+├─ 硬件资料/                         # 原理图 PDF + 嘉立创 EDA Pro 工程
 ├─ 说明文档.md                       # 详细说明文档（推荐先看）
 ├─ 源码审查报告.md                    # 代码审查记录
 └─ 需求分析大纲.md                    # 需求拆解
 ```
 
 > 源码文件为 **GBK/ANSI 编码**，在 UTF-8 编辑器里中文注释会显示乱码，但不影响编译。
+
+## 硬件资料
+
+| 文件 | 说明 |
+|---|---|
+| [SCH_Schematic1_2026-11-30.pdf](硬件资料/SCH_Schematic1_2026-11-30.pdf) | 完整原理图（PDF 导出版） |
+| [ProPrj_STM32手表_2026-11-30.epro2](硬件资料/ProPrj_STM32手表_2026-11-30.epro2) | 嘉立创 EDA Pro 工程源文件，可用 [立创EDA Pro](https://pro.lceda.cn/) 打开 |
 
 ## 文档
 

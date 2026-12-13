@@ -34,16 +34,26 @@ uint8_t Key_GetNum(void)
 }
 
 int press_time;
+/*
+ * 开机防误判：上电时 KEY3 通常正处于"按住开机"状态。
+ * 若此时开始累计 press_time，按住超过 1 秒就会被识别为长按关机，
+ * 松手瞬间拉低 CTL 断电，表现为"按 KEY3 开不了机"。
+ * 因此上电后先忽略 KEY3，直到检测到第一次松开为止。
+ */
+static uint8_t Key3_Ignore = 1;
 void Key3_Tick(void)
 {
 	if (GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_4) == 0)
 	{
-		press_time++;
+		if (!Key3_Ignore)
+		{
+			press_time++;
+		}
 	}
-	
-	if((GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_4) == 1))
+	else
 	{
-		press_time=0;
+		press_time = 0;
+		Key3_Ignore = 0;
 	}
 };
 uint8_t Key_GetState(void)
@@ -58,6 +68,11 @@ uint8_t Key_GetState(void)
 		return 2;
 	}
 	
+	else if (Key3_Ignore)
+	{
+		/* 开机按住 KEY3 的那一次动作忽略，避免松手就关机 */
+		return 0;
+	}
 	else if ((GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_4) == 0)&&press_time>1000)
 	{
 		return 4;

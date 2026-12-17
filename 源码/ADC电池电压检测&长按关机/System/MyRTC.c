@@ -20,92 +20,140 @@ void MyRTC_SetTime(void);				//函数声明
   * 参    数：无
   * 返 回 值：无
   */
-void MyRTC_Init(void)
-{
-	/*开启时钟*/
-	RCC_APB1PeriphClockCmd(RCC_APB1Periph_PWR, ENABLE);		//开启PWR的时钟
-	RCC_APB1PeriphClockCmd(RCC_APB1Periph_BKP, ENABLE);		//开启BKP的时钟
-	
-	/*备份寄存器访问使能*/
-	PWR_BackupAccessCmd(ENABLE);							//使用PWR开启对备份寄存器的访问
-	
-	if (BKP_ReadBackupRegister(BKP_DR1) != 0xA5A5 && BKP_ReadBackupRegister(BKP_DR1) != 0x5A5A)			//通过写入备份寄存器的标志位，判断RTC是否是第一次配置
-															//if成立则执行第一次的RTC配置
-	{
-		uint32_t lse_timeout = 0;
-		RCC_LSEConfig(RCC_LSE_ON);
-		while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && lse_timeout++ < 2000000);
+/* ===== RTC 时钟初始化（2026-12-17 修复：关机期间 RTC 停走） =====
+ * 之前 LSE 起振超时只有 2,000,000 次循环，实测 32.768k 晶振起振约 0.85s，
+ * 超时后会回退到 LSI 并写入 0x5A5A。LSI 由 VDD 供电，关机（VDD 掉电）时
+ * LSI 停振，备份域又由 VBAT 保持，于是时间被"冻结"在关机那一刻——
+ * 开机从这一秒继续走。修复：
+ *  1) LSE 起振等待加大到 20,000,000 次（正常起振后立即返回，不增加等待）；
+ *  2) 若标记为 0x5A5A（之前回退到了 LSI），重新尝试 LSE，成功后复位备份域
+ *     切换回 LSE，并把 RTC 计数值与亮度设置(DR2)恢复，时间不丢；
+ *  3) 只有 LSE 确实起不来时才使用 LSI。
+ */
+#define RTC_LSE_TIMEOUT   20000000u
+#define RTC_SYNC_TIMEOUT  2000000u
 
-		if (lse_timeout >= 2000000)
-		{
-			/* LSE no startup: fallback to LSI (RTC stops when backup power is off) */
-			RCC_LSICmd(ENABLE);
-			while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET);
-			RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
-			RCC_RTCCLKCmd(ENABLE);
-			RTC_WaitSynchro_Timeout(2000000);
-			RTC_WaitForLastTask();
-			RTC_SetPrescaler(40000 - 1);
-			RTC_WaitForLastTask();
-			MyRTC_SetTime();
-			BKP_WriteBackupRegister(BKP_DR1, 0x5A5A);
-			return;
-		}
-		
-		RCC_RTCCLKConfig(RCC_RTCCLKSource_LSE);				//选择RTCCLK来源为LSE
-		RCC_RTCCLKCmd(ENABLE);								//RTCCLK使能
-		
-		RTC_WaitForSynchro();								//等待同步
-		RTC_WaitForLastTask();								//等待上一次操作完成
-		
-		RTC_SetPrescaler(32768 - 1);						//设置RTC预分频器，预分频后的计数频率为1Hz
-		RTC_WaitForLastTask();								//等待上一次操作完成
-		
-		MyRTC_SetTime();									//设置时间，调用此函数，全局数组里时间值刷新到RTC硬件电路
-		
-		BKP_WriteBackupRegister(BKP_DR1, 0xA5A5);			//在备份寄存器写入自己规定的标志位，用于判断RTC是不是第一次执行配置
+static uint8_t RTC_LSE_WaitReady(void)
+{
+	uint32_t t = 0;
+	RCC_LSEConfig(RCC_LSE_ON);
+	while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && t++ < RTC_LSE_TIMEOUT);
+	return (RCC_GetFlagStatus(RCC_FLAG_LSERDY) == SET);
+}
+
+static void RTC_ConfigLSE(uint8_t restore, uint32_t cnt, uint16_t dr2)
+{
+	RCC_RTCCLKConfig(RCC_RTCCLKSource_LSE);
+	RCC_RTCCLKCmd(ENABLE);
+	RTC_WaitSynchro_Timeout(RTC_SYNC_TIMEOUT);
+	RTC_WaitForLastTask();
+	RTC_SetPrescaler(32768 - 1);
+	RTC_WaitForLastTask();
+	if (restore)
+	{
+		RTC_SetCounter(cnt);
+		RTC_WaitForLastTask();
 	}
 	else
 	{
-		uint32_t timeout = 0;
+		MyRTC_SetTime();
+	}
+	BKP_WriteBackupRegister(BKP_DR1, 0xA5A5);
+	if (dr2) BKP_WriteBackupRegister(BKP_DR2, dr2);
+}
 
-		if (BKP_ReadBackupRegister(BKP_DR1) == 0x5A5A)
-		{
-			RCC_LSICmd(ENABLE);
-			while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET && timeout++ < 2000000);
-			RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
-			RCC_RTCCLKCmd(ENABLE);
-		}
-		else
-		{
-			RCC_LSEConfig(RCC_LSE_ON);
-			while (RCC_GetFlagStatus(RCC_FLAG_LSERDY) != SET && timeout++ < 2000000);
-			if (timeout >= 2000000)
-			{
-				RCC_LSICmd(ENABLE);
-				timeout = 0;
-				while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET && timeout++ < 2000000);
-				RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
-				BKP_WriteBackupRegister(BKP_DR1, 0x5A5A);
-			}
-			else
-			{
-				RCC_RTCCLKConfig(RCC_RTCCLKSource_LSE);
-			}
-			RCC_RTCCLKCmd(ENABLE);
-		}
-
-		if (!RTC_WaitSynchro_Timeout(2000000))
-		{
-			RTC_EnterConfigMode();
-			if (BKP_ReadBackupRegister(BKP_DR1) == 0x5A5A)
-				RTC_SetPrescaler(40000 - 1);
-			else
-				RTC_SetPrescaler(32768 - 1);
-			RTC_ExitConfigMode();
-			RTC_WaitForLastTask();
-		}
+static void RTC_ConfigLSI(uint8_t restore, uint32_t cnt, uint16_t dr2)
+{
+	uint32_t t = 0;
+	RCC_LSICmd(ENABLE);
+	while (RCC_GetFlagStatus(RCC_FLAG_LSIRDY) != SET && t++ < RTC_SYNC_TIMEOUT);
+	RCC_RTCCLKConfig(RCC_RTCCLKSource_LSI);
+	RCC_RTCCLKCmd(ENABLE);
+	RTC_WaitSynchro_Timeout(RTC_SYNC_TIMEOUT);
+	RTC_WaitForLastTask();
+	RTC_SetPrescaler(40000 - 1);
+	RTC_WaitForLastTask();
+	if (restore)
+	{
+		RTC_SetCounter(cnt);
 		RTC_WaitForLastTask();
+	}
+	else
+	{
+		MyRTC_SetTime();
+	}
+	BKP_WriteBackupRegister(BKP_DR1, 0x5A5A);
+	if (dr2) BKP_WriteBackupRegister(BKP_DR2, dr2);
+}
+
+void MyRTC_Init(void)
+{
+	uint16_t flag, dr2;
+	uint32_t cnt;
+
+	/*开启时钟*/
+	RCC_APB1PeriphClockCmd(RCC_APB1Periph_PWR, ENABLE);		//开启PWR的时钟
+	RCC_APB1PeriphClockCmd(RCC_APB1Periph_BKP, ENABLE);		//开启BKP的时钟
+
+	/*备份寄存器访问使能*/
+	PWR_BackupAccessCmd(ENABLE);							//使用PWR开启对备份寄存器的访问
+
+	flag = BKP_ReadBackupRegister(BKP_DR1);
+
+	/* 情况1：已配置为 LSE。只需确保 LSE 仍在振荡，不动时间 */
+	if (flag == 0xA5A5)
+	{
+		if (RTC_LSE_WaitReady())
+		{
+			RCC_RTCCLKConfig(RCC_RTCCLKSource_LSE);
+			RCC_RTCCLKCmd(ENABLE);
+			RTC_WaitForLastTask();
+			if (!RTC_WaitSynchro_Timeout(RTC_SYNC_TIMEOUT))
+			{
+				RTC_EnterConfigMode();
+				RTC_SetPrescaler(32768 - 1);
+				RTC_ExitConfigMode();
+				RTC_WaitForLastTask();
+			}
+			return;
+		}
+		/* LSE 起不来：只能复位备份域改用 LSI，保留已走的时间 */
+	}
+
+	/* 保存现有时间和亮度设置（备份域复位会清掉它们） */
+	dr2 = BKP_ReadBackupRegister(BKP_DR2);
+	cnt = (flag == 0xA5A5 || flag == 0x5A5A) ? RTC_GetCounter() : 0;
+
+	/* 情况2：首次配置，或之前回退到了 LSI —— 尝试用 LSE */
+	if (flag != 0xA5A5 && RTC_LSE_WaitReady())
+	{
+		if (flag != 0)
+		{
+			/* RTCSEL 一旦选定就不能改，必须复位备份域释放写锁 */
+			RCC_BackupResetCmd(ENABLE);
+			RCC_BackupResetCmd(DISABLE);
+			PWR_BackupAccessCmd(ENABLE);
+			if (!RTC_LSE_WaitReady())
+			{
+				RTC_ConfigLSI(1, cnt, dr2);
+				return;
+			}
+		}
+		RTC_ConfigLSE(flag != 0, cnt, dr2);
+		return;
+	}
+
+	/* 情况3：LSE 不可用，使用 LSI */
+	if (flag == 0xA5A5 || flag == 0x5A5A)
+	{
+		RCC_BackupResetCmd(ENABLE);
+		RCC_BackupResetCmd(DISABLE);
+		PWR_BackupAccessCmd(ENABLE);
+		RTC_ConfigLSI(1, cnt, dr2);
+	}
+	else
+	{
+		RTC_ConfigLSI(0, cnt, dr2);
 	}
 }
 

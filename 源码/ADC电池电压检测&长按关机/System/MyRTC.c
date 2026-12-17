@@ -108,13 +108,10 @@ void MyRTC_Init(void)
 			RCC_RTCCLKConfig(RCC_RTCCLKSource_LSE);
 			RCC_RTCCLKCmd(ENABLE);
 			RTC_WaitForLastTask();
-			if (!RTC_WaitSynchro_Timeout(RTC_SYNC_TIMEOUT))
-			{
-				RTC_EnterConfigMode();
-				RTC_SetPrescaler(32768 - 1);
-				RTC_ExitConfigMode();
-				RTC_WaitForLastTask();
-			}
+			RTC_WaitSynchro_Timeout(RTC_SYNC_TIMEOUT);
+			/* 系统复位会把 PRL 恢复为默认 0x8000，这里每次开机都写回 32767 */
+			RTC_SetPrescaler(32768 - 1);
+			RTC_WaitForLastTask();
 			return;
 		}
 		/* LSE 起不来：只能复位备份域改用 LSI，保留已走的时间 */

@@ -1,39 +1,89 @@
 {
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "label": "编译固件 (build)",
-      "type": "shell",
-      "command": "C:\\msys64\\usr\\bin\\bash.exe",
-      "args": ["firmware/build.sh"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": { "kind": "build", "isDefault": true },
-      "problemMatcher": ["$gcc"],
-      "presentation": { "reveal": "always", "panel": "dedicated" }
-    },
-    {
-      "label": "烧录到开发板 (flash)",
-      "type": "shell",
-      "command": "C:\\msys64\\usr\\bin\\bash.exe",
-      "args": ["firmware/flash.sh"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated" }
-    },
-    {
-      "label": "编译并烧录 (build + flash)",
-      "dependsOrder": "sequence",
-      "dependsOn": ["编译固件 (build)", "烧录到开发板 (flash)"],
-      "group": "build",
-      "problemMatcher": []
-    },
-    {
-      "label": "清理 build/",
-      "type": "shell",
-      "command": "C:\\msys64\\usr\\bin\\bash.exe",
-      "args": ["-c", "rm -rf build"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    }
-  ]
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "编译固件 (build)",
+            "type": "shell",
+            "command": "C:\\msys64\\usr\\bin\\bash.exe",
+            "args": [
+                "firmware/build.sh"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": false
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            }
+        },
+        {
+            "label": "烧录到开发板 (flash)",
+            "type": "shell",
+            "command": "C:\\msys64\\usr\\bin\\bash.exe",
+            "args": [
+                "firmware/flash.sh"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            }
+        },
+        {
+            "label": "编译并烧录 (build + flash)",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "编译固件 (build)",
+                "烧录到开发板 (flash)"
+            ],
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "清理 build/",
+            "type": "shell",
+            "command": "C:\\msys64\\usr\\bin\\bash.exe",
+            "args": [
+                "-c",
+                "export PATH=/usr/bin:/bin:$PATH; rm -rf build"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "type": "cppbuild",
+            "label": "C/C++: arm-none-eabi-gcc.exe 生成活动文件",
+            "command": "C:/msys64/ucrt64/bin/arm-none-eabi-gcc.exe",
+            "args": [
+                "-fdiagnostics-color=always",
+                "-g",
+                "${file}",
+                "-o",
+                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+            ],
+            "options": {
+                "cwd": "C:/msys64/ucrt64/bin"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "调试器生成的任务。"
+        }
+    ]
 }

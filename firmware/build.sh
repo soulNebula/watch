@@ -7,8 +7,14 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
+# VSCode 以非登录方式启动 C:\msys64\usr\bin\bash.exe 时 PATH 里没有 /usr/bin，
+# 且 locale 可能不是 UTF-8，导致中文路径传给 gcc 时乱码
+export PATH="/usr/bin:/bin:$PATH"
+export LANG=en_US.UTF-8
+export LC_ALL=C.UTF-8
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="源码/ADC电池电压检测&长按关机"
+SRC_REL="源码/ADC电池电压检测&长按关机"
 GCCDIR="/c/msys64/ucrt64/bin"
 CC="$GCCDIR/arm-none-eabi-gcc.exe"
 OBJCOPY="$GCCDIR/arm-none-eabi-objcopy.exe"
@@ -20,6 +26,12 @@ OBJ="$OUT/obj"
 cd "$ROOT"
 rm -rf "$OBJ"
 mkdir -p "$OBJ"
+
+# 中文源码路径不能直接传给 native gcc（从 PowerShell 启动 MSYS bash 时会乱码），
+# 先复制到 ASCII 路径 build/src 再编译
+rm -rf "$OUT/src"
+cp -a "$SRC_REL" "$OUT/src"
+SRC="$OUT/src"
 
 CFLAGS=(
   -mcpu=cortex-m3 -mthumb -mfloat-abi=soft

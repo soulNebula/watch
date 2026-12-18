@@ -6,6 +6,9 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
+# VSCode 以非登录方式启动 C:\msys64\usr\bin\bash.exe 时 PATH 里没有 /usr/bin
+export PATH="/usr/bin:/bin:/c/Python314/Scripts:$PATH"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN="$ROOT/build/watch.bin"
 TARGET="stm32f103c8"
